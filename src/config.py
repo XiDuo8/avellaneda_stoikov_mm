@@ -1,9 +1,9 @@
 """Configuration objects bundling simulation parameters."""
 
-from dataclasses import dataclass
+import dataclasses
 
 
-@dataclass
+@dataclasses.dataclass
 class SimulationConfig:
     """Market and simulation parameters shared across a run.
 
@@ -16,13 +16,16 @@ class SimulationConfig:
         n_steps: Number of discrete time steps.
         A: Base fill-intensity parameter for order arrivals.
         k: Fill-intensity decay parameter for order arrivals.
+
+    T, A and k follow the notation of Avellaneda & Stoikov (2008), so the
+    code can be read against the paper.
     """
     s0: float
     mu: float
     sigma: float
-    T: float
+    T: float  # pylint: disable=invalid-name
     n_steps: int
-    A: float
+    A: float  # pylint: disable=invalid-name
     k: float
 
     @property

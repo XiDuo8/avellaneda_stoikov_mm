@@ -2,14 +2,14 @@
 
 import numpy as np
 
-from src.config import SimulationConfig
+from src import config as config_lib
 
 def reservation_price(
     s: float,
     q: float,
     t: float,
     gamma: float,
-    config: SimulationConfig
+    config: config_lib.SimulationConfig
 ) -> float:
     """Computes the AS reservation price.
 
@@ -37,7 +37,7 @@ def reservation_price(
 def optimal_spread(
     t: float,
     gamma: float,
-    config: SimulationConfig
+    config: config_lib.SimulationConfig
 ) -> float:
     """Computes the AS optimal total spread.
 
@@ -67,7 +67,7 @@ def compute_quotes(
     q: float,
     t: float,
     gamma: float,
-    config: SimulationConfig
+    config: config_lib.SimulationConfig
 ) -> tuple[float, float]:
     """Computes the bid and ask quotes from the AS reservation price and spread.
 
@@ -96,7 +96,7 @@ def compute_quotes(
 
 def make_as_strategy(
     gamma: float,
-    config: SimulationConfig
+    config: config_lib.SimulationConfig
 ):
     """Builds a quote_fn closure implementing the AS strategy.
 
@@ -113,7 +113,7 @@ def make_as_strategy(
         price: float,
         q: float,
         t: float,
-        T: float    # pylint: disable=unused-argument
+        T: float  # pylint: disable=unused-argument,invalid-name
     ) -> tuple[float, float]:
         return compute_quotes(price, q, t, gamma, config)
 

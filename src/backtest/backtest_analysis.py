@@ -3,15 +3,15 @@
 import numpy as np
 import pandas as pd
 
-from src.analysis import sharpe_ratio
-from src.backtest.strategy_runner import BacktestResult, run_backtest
-from src.monte_carlo import MonteCarloResults
-from src.naive_quoting import make_naive_strategy
+from src import analysis
+from src.backtest import strategy_runner
+from src import monte_carlo
+from src import naive_quoting
 
 SHARPE_INTERVAL = 60.0
 
 
-def spread_capture_path(result: BacktestResult) -> np.ndarray:
+def spread_capture_path(result: strategy_runner.BacktestResult) -> np.ndarray:
     """Computes the cumulative spread captured after each message.
 
     Each fill earns the distance between the mid-price it was quoted from and
@@ -35,7 +35,9 @@ def spread_capture_path(result: BacktestResult) -> np.ndarray:
     return captured[n_fills_so_far]
 
 
-def summarise_backtest(result: BacktestResult) -> dict[str, float]:
+def summarise_backtest(result: strategy_runner.BacktestResult) -> dict[
+    str, float
+]:
     """Summarises one backtest run.
 
     Args:
@@ -66,7 +68,7 @@ def summarise_backtest(result: BacktestResult) -> dict[str, float]:
 
     pnl_sharpe = float("nan")
     if np.ptp(pnl_increments) > 0:
-        pnl_sharpe = sharpe_ratio(pnl_increments)
+        pnl_sharpe = analysis.sharpe_ratio(pnl_increments)
 
     final_pnl = result.pnl[-1]
     spread_capture = spread_capture_path(result)[-1]
@@ -84,8 +86,8 @@ def summarise_backtest(result: BacktestResult) -> dict[str, float]:
 
 
 def compare_strategies(
-    as_result: BacktestResult,
-    naive_result: BacktestResult,
+    as_result: strategy_runner.BacktestResult,
+    naive_result: strategy_runner.BacktestResult,
 ) -> dict[str, dict[str, float]]:
     """Summarises AS and naive results from backtest."""
     return {
@@ -96,7 +98,7 @@ def compare_strategies(
 
 def pnl_percentile_vs_monte_carlo(
     backtest_final_pnl: float,
-    mc_results: MonteCarloResults,
+    mc_results: monte_carlo.MonteCarloResults,
     quote_size: float = 1.0,
 ) -> float:
     """Finds where the backtest PnL sits in the simulated distribution.
@@ -159,8 +161,9 @@ def measure_fill_intensity(
     intensities = np.empty(len(deltas))
 
     for i, delta in enumerate(deltas):
-        result = run_backtest(
-            make_naive_strategy(delta), messages, orderbook, quote_size
+        quote_fn = naive_quoting.make_naive_strategy(delta)
+        result = strategy_runner.run_backtest(
+            quote_fn, messages, orderbook, quote_size
         )
         lots_filled = result.fills["size"].sum() / quote_size
         intensities[i] = lots_filled / (2 * session_length)

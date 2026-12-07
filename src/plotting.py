@@ -2,19 +2,19 @@
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.ticker import FuncFormatter, MultipleLocator, StrMethodFormatter
+from matplotlib import ticker
 
-from src.backtest.backtest_analysis import spread_capture_path
-from src.backtest.strategy_runner import BacktestResult
-from src.market import fill_intensity
-from src.monte_carlo import MonteCarloResults
+from src.backtest import backtest_analysis
+from src.backtest import strategy_runner
+from src import market
+from src import monte_carlo
 
 
 def plot_results(
     prices: np.ndarray,
     q: np.ndarray,
     pnl: np.ndarray,
-    T: float,
+    T: float,  # pylint: disable=invalid-name
     title: str | None = None,
 ) -> None:
     """Plots the price path, inventory, and PnL over the trading session.
@@ -59,7 +59,7 @@ def plot_results(
 def plot_comparison(
     as_results: tuple[np.ndarray, np.ndarray, np.ndarray],
     naive_results: tuple[np.ndarray, np.ndarray, np.ndarray],
-    T: float,
+    T: float,  # pylint: disable=invalid-name
 ) -> None:
     """Plots AS vs naive strategy results side by side for comparison.
 
@@ -106,8 +106,8 @@ def plot_comparison(
 
 
 def plot_pnl_distribution(
-    as_results: MonteCarloResults,
-    naive_results: MonteCarloResults,
+    as_results: monte_carlo.MonteCarloResults,
+    naive_results: monte_carlo.MonteCarloResults,
     save_path: str | None = None,
 ) -> None:
     """Plots overlaid terminal PnL distributions for AS and naive strategies.
@@ -162,8 +162,8 @@ def plot_pnl_distribution(
 
 
 def plot_inventory_distribution(
-    as_results: MonteCarloResults,
-    naive_results: MonteCarloResults,
+    as_results: monte_carlo.MonteCarloResults,
+    naive_results: monte_carlo.MonteCarloResults,
     save_path: str | None = None,
 ) -> None:
     """Plots overlaid terminal inventory distributions for both strategies.
@@ -211,12 +211,13 @@ def plot_inventory_distribution(
     _show(save_path)
 
 
-def plot_representative_run( # pylint: disable=too-many-arguments,too-many-positional-arguments
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
+def plot_representative_run(
     prices: np.ndarray,
-    as_results: MonteCarloResults,
-    naive_results: MonteCarloResults,
+    as_results: monte_carlo.MonteCarloResults,
+    naive_results: monte_carlo.MonteCarloResults,
     run_idx: int,
-    T: float,
+    T: float,  # pylint: disable=invalid-name
     save_path: str | None = None,
 ) -> None:
     """Plots both strategies' inventory and PnL on one shared price path.
@@ -337,8 +338,8 @@ def plot_gamma_sweep(
 
 
 def plot_backtest_comparison(
-    as_result: BacktestResult,
-    naive_result: BacktestResult,
+    as_result: strategy_runner.BacktestResult,
+    naive_result: strategy_runner.BacktestResult,
     save_path: str | None = None,
 ) -> None:
     """Plots both strategies' inventory and PnL over one real trading day.
@@ -366,7 +367,7 @@ def plot_backtest_comparison(
 
     for ax in axes[1:]:
         ax.axhline(0, color="0.7", linewidth=0.8)
-        ax.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
+        ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
 
     for result, name in ((as_result, "AS"), (naive_result, "Naive")):
         axes[1].plot(result.time, result.q, drawstyle="steps-post", label=name)
@@ -387,8 +388,8 @@ def plot_backtest_comparison(
 
 
 def plot_pnl_decomposition(
-    as_result: BacktestResult,
-    naive_result: BacktestResult,
+    as_result: strategy_runner.BacktestResult,
+    naive_result: strategy_runner.BacktestResult,
     save_path: str | None = None,
 ) -> None:
     """Plots where each strategy's backtest PnL came from.
@@ -411,7 +412,7 @@ def plot_pnl_decomposition(
     panels = ((axes[0], as_result, "AS"), (axes[1], naive_result, "Naive"))
 
     for ax, result, name in panels:
-        captured = spread_capture_path(result)
+        captured = backtest_analysis.spread_capture_path(result)
 
         ax.axhline(0, color="0.7", linewidth=0.8)
         ax.plot(result.time, captured, color="C2", label="Spread capture")
@@ -426,7 +427,7 @@ def plot_pnl_decomposition(
 
         ax.set_title(f"{name}: Sources of PnL")
         ax.set_ylabel("PnL ($)")
-        ax.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
+        ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
         _format_clock_axis(ax)
 
     axes[0].legend(frameon=False)
@@ -438,7 +439,7 @@ def plot_pnl_decomposition(
 def plot_fill_intensity(
     deltas: np.ndarray,
     intensities: np.ndarray,
-    A: float,
+    A: float,  # pylint: disable=invalid-name
     k: float,
     save_path: str | None = None,
 ) -> None:
@@ -463,7 +464,7 @@ def plot_fill_intensity(
     _, ax = plt.subplots(figsize=(9, 5.5))
 
     ax.plot(
-        grid, fill_intensity(grid, A, k), color="0.3",
+        grid, market.fill_intensity(grid, A, k), color="0.3",
         label=f"Fit: A = {A:.2f}, k = {k:.1f}",
     )
     ax.plot(deltas, intensities, "o", markersize=8, label="Measured")
@@ -480,9 +481,11 @@ def plot_fill_intensity(
 
 def _format_clock_axis(ax) -> None:
     """Labels an x-axis of seconds after midnight as hours and minutes."""
-    ax.xaxis.set_major_locator(MultipleLocator(3600))
+    ax.xaxis.set_major_locator(ticker.MultipleLocator(3600))
     ax.xaxis.set_major_formatter(
-        FuncFormatter(lambda s, _: f"{int(s // 3600)}:{int(s % 3600 // 60):02d}")
+        ticker.FuncFormatter(
+            lambda s, _: f"{int(s // 3600)}:{int(s % 3600 // 60):02d}"
+        )
     )
     ax.set_xlabel("Time of day")
 

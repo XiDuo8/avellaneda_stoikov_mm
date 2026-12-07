@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from src.monte_carlo import MonteCarloResults
+from src import monte_carlo
 
 
 def sharpe_ratio(
@@ -23,7 +23,7 @@ def sharpe_ratio(
 
 
 def find_representative_run(
-    results: MonteCarloResults,
+    results: monte_carlo.MonteCarloResults,
 ) -> int:
     """Find the run whose terminal PnL is closest to the median.
 
@@ -41,8 +41,8 @@ def find_representative_run(
 
 
 def find_shared_representative_run(
-    as_results: MonteCarloResults,
-    naive_results: MonteCarloResults,
+    as_results: monte_carlo.MonteCarloResults,
+    naive_results: monte_carlo.MonteCarloResults,
 ) -> int:
     """Find one run that is close to the median outcome for both strategies.
 

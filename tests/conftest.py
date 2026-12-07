@@ -2,13 +2,13 @@
 
 import pytest
 
-from src.config import SimulationConfig
+from src import config as config_lib
 
 
 @pytest.fixture
-def config() -> SimulationConfig:
+def config() -> config_lib.SimulationConfig:
     """A standard SimulationConfig used across most tests."""
-    return SimulationConfig(
+    return config_lib.SimulationConfig(
         s0=100.0,
         mu=0.1,
         sigma=0.002,

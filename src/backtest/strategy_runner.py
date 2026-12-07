@@ -1,16 +1,16 @@
 """Event-by-event backtest of a quoting strategy against LOBSTER data."""
 
 import math
-from dataclasses import dataclass
+import dataclasses
 
 import numpy as np
 import pandas as pd
 
-from src.backtest.lob_data import TICK_SIZE, to_ticks
-from src.backtest.lob_replay import LOBReplayEngine
+from src.backtest import lob_data
+from src.backtest import lob_replay
 
 
-@dataclass
+@dataclasses.dataclass
 class BacktestResult:
     """Paths and fills from one backtest run.
 
@@ -34,7 +34,7 @@ def quotes_to_ticks(
     ask: float,
     best_bid: int,
     best_ask: int,
-    tick_size: float = TICK_SIZE,
+    tick_size: float = lob_data.TICK_SIZE,
 ) -> tuple[int, int]:
     """Converts model quotes in dollars to passive quotes in ticks.
 
@@ -63,7 +63,7 @@ def quotes_to_ticks(
 
 
 def requote(
-    engine: LOBReplayEngine, side: str, price: int, size: float
+    engine: lob_replay.LOBReplayEngine, side: str, price: int, size: float
 ) -> None:
     """Moves our quote on one side to price, keeping it if already there.
 
@@ -84,7 +84,7 @@ def run_backtest( # pylint: disable=too-many-locals
     messages: pd.DataFrame,
     orderbook: pd.DataFrame,
     quote_size: float,
-    tick_size: float = TICK_SIZE,
+    tick_size: float = lob_data.TICK_SIZE,
 ) -> BacktestResult:
     """Runs a full backtest of quote_fn against LOB data.
 
@@ -108,19 +108,24 @@ def run_backtest( # pylint: disable=too-many-locals
     Returns:
         BacktestResult with the mid-price, inventory and PnL paths and the
         list of fills. Inventory left at the end is marked at the last mid.
+
+    Raises:
+        ValueError: messages and orderbook have different numbers of rows.
     """
-    assert len(messages) == len(orderbook), (
-        "messages/orderbook row count mismatch -- are these row-aligned "
-        "files from the same session?"
-    )
+    if len(messages) != len(orderbook):
+        raise ValueError(
+            "messages/orderbook row count mismatch -- are these row-aligned "
+            "files from the same session?"
+        )
 
     n = len(messages)
-    engine = LOBReplayEngine()
+    engine = lob_replay.LOBReplayEngine()
 
     time = messages["time"].to_numpy()
     session_start = time[0]
     session_length = time[-1] - session_start
 
+    to_ticks = lob_data.to_ticks
     events = messages.assign(price_ticks=to_ticks(messages["price"], tick_size))
     best_bid = to_ticks(orderbook["bid_price_1"], tick_size).astype(int)
     best_ask = to_ticks(orderbook["ask_price_1"], tick_size).astype(int)
@@ -154,7 +159,9 @@ def run_backtest( # pylint: disable=too-many-locals
 
         quoted_mid = prices[i]
         t = time[i] - session_start
-        bid, ask = quote_fn(quoted_mid, q_current / quote_size, t, session_length)
+        bid, ask = quote_fn(
+            quoted_mid, q_current / quote_size, t, session_length
+        )
         bid_ticks, ask_ticks = quotes_to_ticks(
             bid, ask, best_bid[i], best_ask[i], tick_size
         )

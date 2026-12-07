@@ -1,14 +1,14 @@
 """Monte Carlo aggregation of simulation runs across many price paths."""
 
-from dataclasses import dataclass
+import dataclasses
 
 import numpy as np
 
-from src.config import SimulationConfig
-from src.simulation import run_simulation
+from src import config as config_lib
+from src import simulation
 
 
-@dataclass
+@dataclasses.dataclass
 class MonteCarloResults:
     """Aggregated results from running a strategy over many simulated paths.
 
@@ -25,7 +25,7 @@ class MonteCarloResults:
 def run_monte_carlo(
     as_quote_fn,
     naive_quote_fn,
-    config: SimulationConfig,
+    config: config_lib.SimulationConfig,
     n_runs: int,
     base_seed: int = 0,
 ) -> tuple[MonteCarloResults, MonteCarloResults]:
@@ -66,7 +66,7 @@ def run_monte_carlo(
 
 def single_monte_carlo(
     quote_fn,
-    config: SimulationConfig,
+    config: config_lib.SimulationConfig,
     n_runs: int,
     base_seed: int = 0,
 ) -> MonteCarloResults:
@@ -89,7 +89,7 @@ def single_monte_carlo(
     for i in range(n_runs):
         seed_i = base_seed + i
 
-        _, q, pnl = run_simulation(
+        _, q, pnl = simulation.run_simulation(
             quote_fn, config, seed=seed_i
         )
 

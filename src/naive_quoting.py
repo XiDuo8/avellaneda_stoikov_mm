@@ -33,7 +33,7 @@ def make_naive_strategy(
         price: float,
         q: float,   # pylint: disable=unused-argument
         t: float,   # pylint: disable=unused-argument
-        T: float    # pylint: disable=unused-argument
+        T: float  # pylint: disable=unused-argument,invalid-name
     ) -> tuple[float, float]:
         return naive_quotes(price, delta)
 

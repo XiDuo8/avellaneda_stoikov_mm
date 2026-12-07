@@ -1,6 +1,6 @@
 """Replays a LOBSTER message stream and fills our own resting quotes."""
 
-from dataclasses import dataclass
+import dataclasses
 
 LIMIT_ORDER = 1
 VISIBLE_EXECUTION = 4
@@ -13,7 +13,7 @@ HIDDEN_EXECUTION = 5
 BEFORE_SESSION = -1
 
 
-@dataclass
+@dataclasses.dataclass
 class SyntheticOrder:
     """Our own resting order, tracked separately from the real book.
 
@@ -30,7 +30,7 @@ class SyntheticOrder:
     placed_seq: int
 
 
-@dataclass
+@dataclasses.dataclass
 class Fill:
     """A fill of one of our synthetic orders.
 
@@ -71,10 +71,14 @@ class LOBReplayEngine:
             side: "bid" or "ask".
             price: Limit price in ticks.
             size: Number of shares to quote.
+
+        Raises:
+            ValueError: An order is already resting on that side.
         """
-        assert self._synthetic_orders[side] is None, (
-            f"Synthetic order already resting on {side}; cancel it first."
-        )
+        if self._synthetic_orders[side] is not None:
+            raise ValueError(
+                f"Synthetic order already resting on {side}; cancel it first."
+            )
 
         self._synthetic_orders[side] = SyntheticOrder(
             side=side,

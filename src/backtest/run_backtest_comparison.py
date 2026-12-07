@@ -2,27 +2,19 @@
 
 import numpy as np
 
-from src.backtest.backtest_analysis import (
-    compare_strategies,
-    estimate_sigma,
-    fit_fill_intensity,
-    measure_fill_intensity,
-    pnl_percentile_vs_monte_carlo,
-)
-from src.backtest.lob_data import load_messages, load_orderbook
-from src.backtest.strategy_runner import run_backtest
-from src.config import SimulationConfig
-from src.monte_carlo import single_monte_carlo
-from src.naive_quoting import make_naive_strategy
-from src.plotting import (
-    plot_backtest_comparison,
-    plot_fill_intensity,
-    plot_pnl_decomposition,
-)
-from src.quoting import make_as_strategy, optimal_spread
+from src.backtest import backtest_analysis
+from src.backtest import lob_data
+from src.backtest import strategy_runner
+from src import config as config_lib
+from src import monte_carlo
+from src import naive_quoting
+from src import plotting
+from src import quoting
 
-MESSAGE_FILE = "assets/lobster/AAPL_2012-06-21_34200000_57600000_message_5.csv"
-ORDERBOOK_FILE = "assets/lobster/AAPL_2012-06-21_34200000_57600000_orderbook_5.csv"
+LOBSTER_DIR = "assets/lobster"
+LOBSTER_PREFIX = "AAPL_2012-06-21_34200000_57600000"
+MESSAGE_FILE = f"{LOBSTER_DIR}/{LOBSTER_PREFIX}_message_5.csv"
+ORDERBOOK_FILE = f"{LOBSTER_DIR}/{LOBSTER_PREFIX}_orderbook_5.csv"
 GRAPH_DIR = "assets/graphs"
 
 GAMMA = 0.001
@@ -51,20 +43,22 @@ def run_lob_backtest(): # pylint: disable=too-many-locals
     half-spread. The AS backtest PnL is then compared with what the AS model
     itself predicts for those parameters.
     """
-    messages = load_messages(MESSAGE_FILE)
-    orderbook = load_orderbook(ORDERBOOK_FILE)
+    messages = lob_data.load_messages(MESSAGE_FILE)
+    orderbook = lob_data.load_orderbook(ORDERBOOK_FILE)
 
     session_length = messages["time"].iloc[-1] - messages["time"].iloc[0]
 
     mid = (orderbook["ask_price_1"] + orderbook["bid_price_1"]) / 2
-    sigma = estimate_sigma(messages["time"], mid)
+    sigma = backtest_analysis.estimate_sigma(messages["time"], mid)
 
-    intensities = measure_fill_intensity(
+    intensities = backtest_analysis.measure_fill_intensity(
         messages, orderbook, CALIBRATION_DELTAS, QUOTE_SIZE
     )
-    A, k = fit_fill_intensity(CALIBRATION_DELTAS, intensities)
+    A, k = backtest_analysis.fit_fill_intensity(  # pylint: disable=invalid-name
+        CALIBRATION_DELTAS, intensities
+    )
 
-    config = SimulationConfig(
+    config = config_lib.SimulationConfig(
         s0=mid.iloc[0],
         mu=0.0,
         sigma=sigma / mid.iloc[0],
@@ -73,15 +67,19 @@ def run_lob_backtest(): # pylint: disable=too-many-locals
         A=A,
         k=k,
     )
-    delta = optimal_spread(0, GAMMA, config) / 2
+    delta = quoting.optimal_spread(0, GAMMA, config) / 2
 
-    as_fn = make_as_strategy(GAMMA, config)
-    naive_fn = make_naive_strategy(delta)
+    as_fn = quoting.make_as_strategy(GAMMA, config)
+    naive_fn = naive_quoting.make_naive_strategy(delta)
 
-    as_result = run_backtest(as_fn, messages, orderbook, QUOTE_SIZE)
-    naive_result = run_backtest(naive_fn, messages, orderbook, QUOTE_SIZE)
+    as_result = strategy_runner.run_backtest(
+        as_fn, messages, orderbook, QUOTE_SIZE
+    )
+    naive_result = strategy_runner.run_backtest(
+        naive_fn, messages, orderbook, QUOTE_SIZE
+    )
 
-    comparison = compare_strategies(as_result, naive_result)
+    comparison = backtest_analysis.compare_strategies(as_result, naive_result)
     for stats in comparison.values():
         stats["inventory_std"] = np.sqrt(stats["inventory_variance"])
 
@@ -91,7 +89,7 @@ def run_lob_backtest(): # pylint: disable=too-many-locals
     print(f"Fill intensity fit: A = {A:.3f} lots per second, k = {k:.1f}")
     print(f"Half-spread at the open: {delta:.4f} dollars (both strategies)")
     print()
-    print(f"{'':<30}{'AS':>12}{'Naive':>12}")
+    print(" " * 30 + "AS".rjust(12) + "Naive".rjust(12))
     for label, key, fmt in ROWS:
         as_value = format(comparison["as"][key], fmt)
         naive_value = format(comparison["naive"][key], fmt)
@@ -99,12 +97,14 @@ def run_lob_backtest(): # pylint: disable=too-many-locals
 
     # The simulator fills one unit at a time, so one simulated unit stands
     # for one lot of QUOTE_SIZE shares.
-    mc_results = single_monte_carlo(as_fn, config, n_runs=N_SIMULATED_RUNS)
+    mc_results = monte_carlo.single_monte_carlo(
+        as_fn, config, n_runs=N_SIMULATED_RUNS
+    )
     simulated_pnl = mc_results.terminal_pnl * QUOTE_SIZE
     low, median, high = np.percentile(simulated_pnl, [5, 50, 95])
 
     as_final_pnl = as_result.pnl[-1]
-    percentile = pnl_percentile_vs_monte_carlo(
+    percentile = backtest_analysis.pnl_percentile_vs_monte_carlo(
         as_final_pnl, mc_results, QUOTE_SIZE
     )
 
@@ -118,13 +118,13 @@ def run_lob_backtest(): # pylint: disable=too-many-locals
         f"{percentile:.1f}th percentile of that simulated distribution."
     )
 
-    plot_fill_intensity(
+    plotting.plot_fill_intensity(
         CALIBRATION_DELTAS, intensities, A, k,
         f"{GRAPH_DIR}/fill_intensity.png",
     )
-    plot_backtest_comparison(
+    plotting.plot_backtest_comparison(
         as_result, naive_result, f"{GRAPH_DIR}/backtest_comparison.png"
     )
-    plot_pnl_decomposition(
+    plotting.plot_pnl_decomposition(
         as_result, naive_result, f"{GRAPH_DIR}/backtest_pnl_decomposition.png"
     )

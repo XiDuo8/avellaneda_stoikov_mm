@@ -2,10 +2,10 @@
 
 import numpy as np
 
-from src.config import SimulationConfig
+from src import config as config_lib
 
 def simulate_gbm(
-    config: SimulationConfig,
+    config: config_lib.SimulationConfig,
     seed: int | None = None,
 ) -> np.ndarray:
     """Simulates a single geometric Brownian motion (GBM) price path.
@@ -45,7 +45,7 @@ def simulate_gbm(
 
 def fill_intensity(
     delta: float,
-    A: float,
+    A: float,  # pylint: disable=invalid-name
     k: float,
 ) -> float:
     """Computes the order arrival intensity at a given distance from mid.
@@ -70,7 +70,7 @@ def fill_intensity(
 
 def order_arrives(
     delta: float,
-    A: float,
+    A: float,  # pylint: disable=invalid-name
     k: float,
     dt: float,
     rng: np.random.Generator,

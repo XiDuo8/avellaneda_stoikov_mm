@@ -2,13 +2,13 @@
 
 import numpy as np
 
-from src.config import SimulationConfig
-from src.monte_carlo import MonteCarloResults, single_monte_carlo
-from src.quoting import make_as_strategy
+from src import config as config_lib
+from src import monte_carlo
+from src import quoting
 
 
 def summarise_run(
-    results: MonteCarloResults,
+    results: monte_carlo.MonteCarloResults,
 ) -> dict[str, float]:
     """Computes inventory-risk and PnL summary statistics for one gamma value.
 
@@ -34,7 +34,7 @@ def summarise_run(
 
 def sweep_gamma(
     gammas: list[float],
-    config: SimulationConfig,
+    config: config_lib.SimulationConfig,
     n_runs: int,
     base_seed: int = 0,
 ) -> list[dict[str, float]]:
@@ -57,9 +57,11 @@ def sweep_gamma(
     sweep_results = []
 
     for gamma in gammas:
-        as_quote_fn = make_as_strategy(gamma, config)
+        as_quote_fn = quoting.make_as_strategy(gamma, config)
 
-        results = single_monte_carlo(as_quote_fn, config, n_runs, base_seed)
+        results = monte_carlo.single_monte_carlo(
+            as_quote_fn, config, n_runs, base_seed
+        )
 
         summary = summarise_run(results)
         sweep_results.append({**summary, "gamma": gamma})

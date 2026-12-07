@@ -2,13 +2,13 @@
 
 import numpy as np
 
-from src.config import SimulationConfig
-from src.market import simulate_gbm, order_arrives
+from src import config as config_lib
+from src import market
 
 
 def run_simulation( # pylint: disable=too-many-locals
     quote_fn,
-    config: SimulationConfig,
+    config: config_lib.SimulationConfig,
     seed: int,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Runs a full mm simulation for a given quoting strategy.
@@ -31,7 +31,7 @@ def run_simulation( # pylint: disable=too-many-locals
 
     rng = np.random.default_rng(seed)
 
-    prices = simulate_gbm(config, seed)
+    prices = market.simulate_gbm(config, seed)
 
     q = np.zeros(config.n_steps + 1)
     cash = np.zeros(config.n_steps + 1)
@@ -44,8 +44,12 @@ def run_simulation( # pylint: disable=too-many-locals
         delta_bid = prices[i] - bid
         delta_ask = ask - prices[i]
 
-        bid_filled = order_arrives(delta_bid, config.A, config.k, dt, rng)
-        ask_filled = order_arrives(delta_ask, config.A, config.k, dt, rng)
+        bid_filled = market.order_arrives(
+            delta_bid, config.A, config.k, dt, rng
+        )
+        ask_filled = market.order_arrives(
+            delta_ask, config.A, config.k, dt, rng
+        )
 
         q[i + 1] = q[i]
         cash[i + 1] = cash[i]

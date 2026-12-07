@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.config import SimulationConfig
+from src import config as config_lib
 
 
 def test_dollar_sigma_is_relative_volatility_times_initial_price(config):
@@ -11,8 +11,8 @@ def test_dollar_sigma_is_relative_volatility_times_initial_price(config):
 
 
 def test_dollar_sigma_scales_with_initial_price():
-    """The same relative volatility is a larger dollar move on a higher price."""
-    config = SimulationConfig(
+    """The same relative volatility moves more dollars at a higher price."""
+    config = config_lib.SimulationConfig(
         s0=500.0, mu=0.0, sigma=0.002, T=1.0, n_steps=100, A=140.0, k=1.5
     )
 

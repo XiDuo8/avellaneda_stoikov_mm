@@ -3,12 +3,8 @@
 import pandas as pd
 import pytest
 
-from src.backtest.lob_replay import LOBReplayEngine
-from src.backtest.strategy_runner import (
-    quotes_to_ticks,
-    requote,
-    run_backtest,
-)
+from src.backtest import lob_replay
+from src.backtest import strategy_runner
 
 BUY, SELL = 1, -1
 
@@ -22,7 +18,9 @@ def make_data(rows):
     """
     messages = pd.DataFrame(
         [row[:6] for row in rows],
-        columns=["time", "event_type", "order_id", "size", "price", "direction"],
+        columns=[
+            "time", "event_type", "order_id", "size", "price", "direction"
+        ],
     )
     orderbook = pd.DataFrame(
         [row[6:] for row in rows], columns=["bid_price_1", "ask_price_1"]
@@ -42,47 +40,51 @@ def pegged_quotes(delta):
 
 def test_quotes_round_away_from_the_mid():
     """The bid rounds down and the ask rounds up to whole ticks."""
-    assert quotes_to_ticks(99.957, 100.043, 9990, 10010) == (9995, 10005)
+    assert strategy_runner.quotes_to_ticks(99.957, 100.043, 9990, 10010) == (
+        9995, 10005
+    )
 
 
 def test_quotes_already_on_a_tick_are_not_moved():
     """Float error must not push an on-tick price to the next tick."""
     assert 585.56 / 0.01 < 58556
-    assert quotes_to_ticks(585.56, 585.71, 58550, 58580) == (58556, 58571)
+    assert strategy_runner.quotes_to_ticks(585.56, 585.71, 58550, 58580) == (
+        58556, 58571
+    )
 
 
 def test_crossing_bid_is_moved_inside_the_best_ask():
     """A bid at or above the best ask is capped one tick below it."""
-    bid, _ = quotes_to_ticks(100.50, 100.90, 9990, 10010)
+    bid, _ = strategy_runner.quotes_to_ticks(100.50, 100.90, 9990, 10010)
 
     assert bid == 10009
 
 
 def test_crossing_ask_is_moved_inside_the_best_bid():
     """An ask at or below the best bid is floored one tick above it."""
-    _, ask = quotes_to_ticks(99.10, 99.50, 9990, 10010)
+    _, ask = strategy_runner.quotes_to_ticks(99.10, 99.50, 9990, 10010)
 
     assert ask == 9991
 
 
 def test_requote_keeps_an_order_already_at_the_price():
     """Re-quoting the same price must not lose the queue position."""
-    engine = LOBReplayEngine()
+    engine = lob_replay.LOBReplayEngine()
     engine.place_synthetic_order("bid", 10000, 100)
     original = engine.get_synthetic_order("bid")
 
-    requote(engine, "bid", 10000, 100)
+    strategy_runner.requote(engine, "bid", 10000, 100)
 
     assert engine.get_synthetic_order("bid") is original
 
 
 def test_requote_replaces_an_order_at_a_different_price():
     """A new price cancels the old order and places a full-size new one."""
-    engine = LOBReplayEngine()
+    engine = lob_replay.LOBReplayEngine()
     engine.place_synthetic_order("bid", 10000, 100)
     engine.get_synthetic_order("bid").size = 40
 
-    requote(engine, "bid", 9999, 100)
+    strategy_runner.requote(engine, "bid", 9999, 100)
 
     order = engine.get_synthetic_order("bid")
     assert (order.price, order.size) == (9999, 100)
@@ -96,7 +98,7 @@ def test_backtest_tracks_inventory_cash_and_pnl():
         (3.0, 4, 12, 200, 100.10, SELL, 99.90, 100.10),
     ])
 
-    result = run_backtest(
+    result = strategy_runner.run_backtest(
         fixed_quotes(99.95, 100.05), messages, orderbook, quote_size=100
     )
 
@@ -117,7 +119,7 @@ def test_backtest_marks_inventory_at_the_latest_mid():
         (3.0, 1, 12, 50, 100.40, BUY, 100.40, 100.60),
     ])
 
-    result = run_backtest(
+    result = strategy_runner.run_backtest(
         fixed_quotes(99.95, 101.00), messages, orderbook, quote_size=100
     )
 
@@ -133,7 +135,9 @@ def test_quotes_are_not_moved_inside_a_sweep():
         (2.0, 4, 99, 10, 99.70, BUY, 99.70, 100.10),
     ])
 
-    result = run_backtest(pegged_quotes(0.25), messages, orderbook, 100)
+    result = strategy_runner.run_backtest(
+        pegged_quotes(0.25), messages, orderbook, 100
+    )
 
     assert result.fills["price"].tolist() == pytest.approx([99.75])
     assert result.fills["size"].tolist() == [10]
@@ -147,7 +151,9 @@ def test_quotes_move_once_the_clock_advances():
         (3.0, 4, 99, 10, 99.70, BUY, 99.70, 100.10),
     ])
 
-    result = run_backtest(pegged_quotes(0.25), messages, orderbook, 100)
+    result = strategy_runner.run_backtest(
+        pegged_quotes(0.25), messages, orderbook, 100
+    )
 
     assert len(result.fills) == 0
 
@@ -156,7 +162,7 @@ def test_inventory_is_passed_to_the_strategy_in_lots():
     """The strategy sees inventory in units of quote_size."""
     seen = []
 
-    def recording_quotes(price, q, t, T): # pylint: disable=unused-argument
+    def recording_quotes(price, q, t, T):  # pylint: disable=unused-argument,invalid-name
         seen.append(q)
         return 99.95, 100.05
 
@@ -165,7 +171,9 @@ def test_inventory_is_passed_to_the_strategy_in_lots():
         (2.0, 4, 11, 30, 99.90, BUY, 99.90, 100.10),
     ])
 
-    run_backtest(recording_quotes, messages, orderbook, quote_size=100)
+    strategy_runner.run_backtest(
+        recording_quotes, messages, orderbook, quote_size=100
+    )
 
     assert seen == pytest.approx([0.0, 0.3])
 
@@ -174,7 +182,7 @@ def test_strategy_sees_time_since_the_session_start():
     """t starts at zero and T is the length of the session."""
     seen = []
 
-    def recording_quotes(price, q, t, T): # pylint: disable=unused-argument
+    def recording_quotes(price, q, t, T):  # pylint: disable=unused-argument,invalid-name
         seen.append((t, T))
         return 99.95, 100.05
 
@@ -183,7 +191,9 @@ def test_strategy_sees_time_since_the_session_start():
         (34260.0, 1, 12, 50, 99.90, BUY, 99.90, 100.10),
     ])
 
-    run_backtest(recording_quotes, messages, orderbook, quote_size=100)
+    strategy_runner.run_backtest(
+        recording_quotes, messages, orderbook, quote_size=100
+    )
 
     assert seen == [(0.0, 60.0), (60.0, 60.0)]
 
@@ -195,7 +205,7 @@ def test_mismatched_files_are_rejected():
         (2.0, 1, 12, 50, 99.90, BUY, 99.90, 100.10),
     ])
 
-    with pytest.raises(AssertionError):
-        run_backtest(
+    with pytest.raises(ValueError):
+        strategy_runner.run_backtest(
             fixed_quotes(99.95, 100.05), messages, orderbook.iloc[:1], 100
         )
