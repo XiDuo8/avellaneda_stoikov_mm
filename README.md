@@ -21,7 +21,7 @@ fill rates estimated from the data, it finishes at −$12,710: it earns $23,569
 from the spread and loses $36,279 on the inventory it takes on.
 - **The model predicts the opposite.** Simulating the same strategy with the
 same parameters gives a median PnL of +$30,290, and the real result is below
-all 200 simulated runs. The gap is adverse selection: real orders that hit
+all 200 simulated runs. This is due to adverse selection: real orders that hit
 the quotes tend to arrive just before the price moves against them, which the
 model's random fills leave out.
 - **The naive strategy's +$202,690 is luck.** $167,223 of it came from an
@@ -119,8 +119,7 @@ strategy over the naive strategy.
 
 Sharpe ratios this high are a property of the model, not of market making.
 Simulated fills say nothing about where the price goes next, so spread income
-is almost riskless. The backtest further down shows what happens when that
-assumption fails.
+is almost riskless.
 
 ![Terminal PnL distribution: AS vs Naive](assets/graphs/pnl_distribution.png)
 
@@ -323,6 +322,36 @@ loss.
 `A`, `k`, `sigma`, and `mu` are set to values in a realistic range but weren't
 fit to a specific real asset's order-flow or price data. Only the backtest
 estimates them from data.
+
+## Further work
+
+Ideas for taking the project further, which are not implemented here:
+
+- **Adverse selection in the simulation.** The simulated mid-price ignores
+the market maker's fills, which is why the model misses the backtest loss.
+The backtest measures the effect directly: after an AS fill, the mid-price
+moves about 5 to 6 cents against the new position within a second and stays
+there. The simulation could add a price drift in the direction of each trade,
+of a size estimated from that data, and let order arrivals cluster in time
+(for example with a self-exciting Hawkes process) rather than arrive
+independently. Then it could be tested whether the model, once given adverse
+selection, reproduces the backtest result.
+- **More days and more stocks.** The backtest covers one stock on one day, so
+it cannot show whether the naive strategy's short position would pay off on
+average. Repeating it over many days would give a mean PnL and a standard
+error for each strategy. LOBSTER's free samples cover a few other stocks on
+the same day, which would be a start, but different days need purchased data.
+- **Out-of-sample calibration.** `σ`, `A` and `k` are estimated from the same
+day the strategies are tested on. Fitting them on one day and testing on the
+next would avoid that.
+- **Sensitivity of the fill model.** The AS strategy quotes 3 to 4 cents from
+the mid-price, where the fitted exponential misses the measured fill rates by
+up to about 20%. Re-running the backtest with `A` and `k` fitted over
+different ranges of distances would show how much the result depends on the
+fit.
+- **A terminal inventory penalty.** Adding the Guéant, Lehalle &
+Fernandez-Tapia (2013) penalty would stop the inventory swing in the last half
+hour of the session described under Limitations.
 
 ## Usage
 
